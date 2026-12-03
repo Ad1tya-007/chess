@@ -29,6 +29,6 @@ export async function createFreshTestDatabase(): Promise<Database> {
 
 export async function truncateAll(database: Database): Promise<void> {
   await database.db.execute(
-    sql`truncate table games, sync_runs, chesscom_archives, players restart identity cascade`,
+    sql`truncate table game_analysis_moves, game_analyses, analysis_jobs, analysis_batches, analysis_profiles, games, sync_runs, chesscom_archives, players restart identity cascade`,
   );
 }

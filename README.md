@@ -15,11 +15,15 @@ structured data.
 ## What it does and does not do
 
 **Does:** read public Chess.com PubAPI data for a configured username, store synchronized games in
-PostgreSQL, and expose them to Claude through MCP tools, resources, and prompt templates.
+PostgreSQL, and expose them to Claude through MCP tools, resources, and prompt templates. When
+`ANALYSIS_ENABLED=true`, optionally run a native Stockfish child process over a Postgres job queue
+to store eval graphs and mistake tags, then expose accuracy / critical-moment tools (structured
+numbers only).
 
-**Does not:** use a chess engine, detect blunders or accuracy, coach, generate training plans,
-log in to Chess.com, store Chess.com credentials, play games, or modify the Chess.com account in
-any way. There is no frontend and no built-in LLM; the server never calls Claude.
+**Does not:** coach, generate training plans or natural-language move commentary, log in to
+Chess.com, store Chess.com credentials, play games, or modify the Chess.com account in any way.
+There is no frontend and no built-in LLM; the server never calls Claude. Accuracy metrics are
+lichess-style engine accuracy, not Chess.com Accuracy/CAPS.
 
 ## Architecture
 
@@ -574,6 +578,14 @@ The tool names are stable. Every tool takes an optional `username` (default:
 | `get_opponent_statistics` | Local database       | Per-opponent / head-to-head; optional `opponent`, color, time class, dates, `min_games`                                              |
 | `get_performance_summary` | Local database       | `period` 7d/30d/90d/all; optional `time_class`, `rated`, `opponent`, `time_control`: results, colors, ratings, streaks, top openings |
 | `get_result_breakdown`    | Local database       | Wins/losses/draws by Chess.com termination code; flags missing historical codes                                                      |
+| `analyze_games`           | Local + Stockfish    | Queue bounded Stockfish analysis of synced games (`ANALYSIS_ENABLED`); returns `batch_id`                                            |
+| `get_analysis_status`     | Local database       | Poll analysis batch/job status (optional short wait)                                                                                 |
+| `cancel_analysis`         | Local database       | Cancel queued/running analysis jobs                                                                                                  |
+| `get_game_analysis`       | Local database       | Per-game accuracy, eval graph, and key moments                                                                                       |
+| `get_accuracy_summary`    | Local database       | Aggregate accuracy / ACPL / mistake rates over analyzed games                                                                        |
+| `get_critical_moments`    | Local database       | Largest win% swings (mistakes/blunders) across analyzed games                                                                        |
+
+Analysis tools register only when `ANALYSIS_ENABLED=true`. Analysis is never started automatically by sync.
 
 **Response format.** Each tool returns a one-line text summary, the same data as JSON text (for
 clients that ignore structured output), and `structuredContent` matching a published

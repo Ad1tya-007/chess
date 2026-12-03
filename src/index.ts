@@ -37,6 +37,13 @@ const httpApp = createHttpApp({
   checkDatabase: () => database.ping(),
 });
 
+if (config.ANALYSIS_ENABLED && config.ANALYSIS_WORKER_MODE === 'inprocess' && services.analysisWorker) {
+  void services.analysisWorker.start().catch((error) => {
+    logger.fatal({ err: { message: (error as Error).message } }, 'Failed to start analysis worker');
+    process.exit(1);
+  });
+}
+
 const server: Server = httpApp.app.listen(config.PORT, config.HOST, () => {
   logger.info(
     {
@@ -49,6 +56,8 @@ const server: Server = httpApp.app.listen(config.PORT, config.HOST, () => {
       usernames: config.MCP_ALLOW_ANY_USERNAME ? 'any' : config.CHESSCOM_USERNAME,
       rateLimitPerMinute: config.MCP_RATE_LIMIT_PER_MINUTE,
       trustProxy: config.TRUST_PROXY,
+      analysisEnabled: config.ANALYSIS_ENABLED,
+      analysisWorkerMode: config.ANALYSIS_WORKER_MODE,
     },
     'Chess Intelligence MCP server listening',
   );
@@ -84,6 +93,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     await httpApp.close();
     server.closeIdleConnections();
     await serverClosed;
+    await services.analysisWorker?.stop();
     await database.close();
     logger.info('Shutdown complete');
     process.exit(0);

@@ -32,6 +32,9 @@ function mockServices(): Services {
       syncRuns: {
         latestForPlayer: vi.fn().mockResolvedValue(null),
       } as unknown as Services['repositories']['syncRuns'],
+      analysisProfiles: {} as Services['repositories']['analysisProfiles'],
+      analysisJobs: {} as Services['repositories']['analysisJobs'],
+      gameAnalyses: {} as Services['repositories']['gameAnalyses'],
     },
     localData: {
       describe: vi.fn((username: string) => Promise.resolve(emptyLocal(username))),
@@ -67,6 +70,10 @@ function mockServices(): Services {
     sync: {} as Services['sync'],
     games: {} as Services['games'],
     analytics: {} as Services['analytics'],
+    analysisJobs: null,
+    engineAnalytics: null,
+    analysisWorker: null,
+    getEngine: () => null,
   };
 }
 

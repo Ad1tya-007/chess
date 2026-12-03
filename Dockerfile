@@ -1,5 +1,18 @@
 # syntax=docker/dockerfile:1
 
+ARG STOCKFISH_ARCH=x86-64-sse41-popcnt
+
+FROM alpine:3.21 AS stockfish
+ARG STOCKFISH_ARCH
+RUN apk add --no-cache git make g++
+WORKDIR /src
+RUN git clone --branch sf_17.1 --depth 1 https://github.com/official-stockfish/Stockfish.git .
+WORKDIR /src/src
+RUN make -j"$(nproc)" build ARCH=${STOCKFISH_ARCH} \
+ && install -m 755 stockfish /usr/local/bin/stockfish \
+ && mkdir -p /usr/share/licenses/stockfish \
+ && cp ../Copying.txt /usr/share/licenses/stockfish/Copying.txt
+
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -11,8 +24,13 @@ RUN npm run build && npm prune --omit=dev
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    STOCKFISH_PATH=/usr/local/bin/stockfish \
+    ANALYSIS_ENABLED=false
 WORKDIR /app
+RUN apk add --no-cache libstdc++
+COPY --from=stockfish /usr/local/bin/stockfish /usr/local/bin/stockfish
+COPY --from=stockfish /usr/share/licenses/stockfish /usr/share/licenses/stockfish
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
