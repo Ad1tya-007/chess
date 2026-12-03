@@ -109,6 +109,27 @@ const envSchema = z
     MAX_SYNC_MONTHS_PER_CALL: intFromEnv(1, 60, 12),
     SYNC_COOLDOWN_SECONDS: intFromEnv(0, 3600, 30),
     DEFAULT_GAME_LIMIT: intFromEnv(1, 100, 20),
+
+    ANALYSIS_ENABLED: booleanFlag,
+    ANALYSIS_WORKER_MODE: z.preprocess(
+      emptyToUndefined,
+      z.enum(['inprocess', 'off']).default('inprocess'),
+    ),
+    STOCKFISH_PATH: z.preprocess(emptyToUndefined, z.string().min(1).default('stockfish')),
+    ANALYSIS_NODES_PER_POSITION: intFromEnv(10_000, 20_000_000, 300_000),
+    ANALYSIS_ENGINE_THREADS: intFromEnv(1, 8, 1),
+    ANALYSIS_ENGINE_HASH_MB: intFromEnv(16, 1024, 64),
+    ANALYSIS_WORKERS: intFromEnv(1, 4, 1),
+    ANALYSIS_POSITION_TIMEOUT_MS: intFromEnv(1_000, 120_000, 15_000),
+    ANALYSIS_MAX_PLIES: intFromEnv(20, 1000, 300),
+    ANALYSIS_MAX_GAMES_PER_REQUEST: intFromEnv(1, 200, 25),
+    ANALYSIS_MAX_PENDING_JOBS: intFromEnv(1, 10_000, 200),
+    ANALYSIS_DAILY_GAME_LIMIT: intFromEnv(0, 100_000, 300),
+    ANALYSIS_REQUEST_COOLDOWN_SECONDS: intFromEnv(0, 3600, 5),
+    ANALYSIS_MAX_WAIT_SECONDS: intFromEnv(0, 15, 15),
+    ANALYSIS_MAX_ATTEMPTS: intFromEnv(1, 10, 3),
+    ANALYSIS_JOB_LEASE_SECONDS: intFromEnv(15, 600, 60),
+    ANALYSIS_JOB_RETENTION_DAYS: intFromEnv(1, 365, 30),
   })
   .superRefine((env, ctx) => {
     const isLoopback = LOOPBACK_HOSTS.has(env.HOST);
@@ -143,6 +164,18 @@ const envSchema = z
         message:
           'MCP_ALLOWED_HOSTS is required when HOST is not a loopback address ' +
           '(comma-separated public hostnames, e.g. chess-mcp.example.com).',
+      });
+    }
+    const isLoopbackHost = LOOPBACK_HOSTS.has(env.HOST);
+    const restrictedAccess =
+      env.MCP_AUTH_TOKEN !== undefined || env.MCP_ALLOWED_CLIENT_IPS.length > 0;
+    if (env.ANALYSIS_DAILY_GAME_LIMIT === 0 && !restrictedAccess && !isLoopbackHost) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ANALYSIS_DAILY_GAME_LIMIT'],
+        message:
+          'ANALYSIS_DAILY_GAME_LIMIT=0 on a public unrestricted server would allow unbounded ' +
+          'Stockfish CPU use. Set MCP_AUTH_TOKEN or MCP_ALLOWED_CLIENT_IPS first.',
       });
     }
   });

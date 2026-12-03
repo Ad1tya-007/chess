@@ -174,6 +174,11 @@ export class GameRepository {
     return row ?? null;
   }
 
+  async findById(id: string): Promise<GameRow | null> {
+    const [row] = await this.db.select().from(games).where(eq(games.id, id)).limit(1);
+    return row ?? null;
+  }
+
   async countForPlayer(playerId: string): Promise<number> {
     return this.countMatching(playerId, {});
   }
